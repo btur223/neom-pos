@@ -167,9 +167,11 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
   const [cat, setCat] = useState('الكل')
   const [q, setQ] = useState('')
   const [cart, setCart] = useState([])
-  const [payMethod, setPayMethod] = useState('نقدي')
+   const [payMethod, setPayMethod] = useState('نقدي')
   const [splitCash, setSplitCash] = useState('')
+  const [splitCount, setSplitCount] = useState(1)
   const [cashTendered, setCashTendered] = useState('')
+   
   const [lastReceipt, setLastReceipt] = useState(null)
   const [busy, setBusy] = useState(false)
   const [phone, setPhone] = useState('')
@@ -275,7 +277,6 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
   const canCheckout = isManager || !!perms.pos
   const canDiscount = isManager || !!perms.discount
   const canVoidItem = isManager || !!perms.voidItem
-const [splitCount, setSplitCount] = useState(1)
   const subTotal = cart.reduce((s, l) => s + l.price * l.qty, 0)
   const extraDiscount = canDiscount ? Number(manualDiscount || 0) : 0
   const couponDiscount = appliedCoupon ? (appliedCoupon.type === 'percent' ? (subTotal * Number(appliedCoupon.value)) / 100 : Number(appliedCoupon.value)) : 0
@@ -291,9 +292,10 @@ const [splitCount, setSplitCount] = useState(1)
   }, [features?.happyHour, settings?.happyHour, subTotal])
   const totalDiscount = redeemDiscount + extraDiscount + couponDiscount + happyHourDiscount
   const total = Math.max(0, subTotal - totalDiscount)
+     const perPersonAmount = splitCount > 1 ? total / splitCount : total
+
   const commissionAmount = Number(((total * commRate) / 100).toFixed(3))
   const nextOrderNum = `#${String((invoices || []).filter((inv) => inv.date === todayStr()).length + offlineQueue.length + 1).padStart(2, '0')}`
-
   function pushToCart(item, modLabel = '', extraPrice = 0) {
     const finalPrice = Number(item.price) + extraPrice
     const finalName = modLabel ? `${item.name} (${modLabel})` : item.name
