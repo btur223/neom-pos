@@ -82,7 +82,8 @@ useEffect(() => {
 
         shiftInvoices.forEach((inv) => {
           totalDiscounts += Number(inv.discount || 0)
-          ;(inv.lines ||).forEach((l) => {
+          const linesList = Array.isArray(inv.lines) ? inv.lines : new Array()
+          linesList.forEach((l) => {
             const itemName = l.baseName || l.name
             const lineTotal = Number(l.price || 0) * Number(l.qty || 1)
             totalBeforeDiscount += lineTotal
@@ -90,7 +91,8 @@ useEffect(() => {
             soldItemsMap[itemName].qty += Number(l.qty || 1)
             soldItemsMap[itemName].total += lineTotal
 
-            const foundItem = (items ||).find((it) => it.id === l.id || it.name === itemName)
+            const allItems = Array.isArray(items) ? items : new Array()
+            const foundItem = allItems.find((it) => it.id === l.id || it.name === itemName)
             const catName = foundItem?.category || 'عام'
             if (!catMap[catName]) catMap[catName] = { category: catName, qty: 0, total: 0 }
             catMap[catName].qty += Number(l.qty || 1)
@@ -104,17 +106,17 @@ useEffect(() => {
         const csvLines = [
           ['تقرير المبيعات اليومي (إغلاق تلقائي 4:00 ص)', shiftBizDay],
           ['الكاشير', openShift.cashier_name || ''],
-,
+          [''],
           ['الأصناف المباعة', 'الكمية', 'السعر', 'الإجمالي'],
           ...soldRows,
-,
+          [''],
           ['ملخص الفئات المباعة', 'إجمالي العدد', 'الإجمالي'],
           ...catRows,
-,
+          [''],
           ['الإجمالي قبل الخصم', '', '', totalBeforeDiscount.toFixed(3)],
           ['إجمالي الخصومات', '', '', totalDiscounts.toFixed(3)],
           ['صافي المبيعات بعد الخصم', '', '', (cashSales + cardSales).toFixed(3)],
-,
+          [''],
           ['ملخص الصندوق', 'المبلغ'],
           ['الرصيد الافتتاحي', Number(openShift.opening_cash || 0).toFixed(3)],
           ['مبيعات الكاش', cashSales.toFixed(3)],
