@@ -6,7 +6,7 @@ import { share } from './lib/share'
 import { getStaffList, saveStaffList } from './components/TeamLogin'
 import { scanDocumentOcr } from './lib/ocr'
 
-const todayStr = () => new Date().toISOString().slice(0, 10)
+const todayStr = () => new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10)
 const fmt = (n) => Number(n || 0).toFixed(3)
 
 const SEED_ITEMS = [
@@ -396,11 +396,13 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
 
   const matchBranch = (recBranch) => {
     if (!features.branches || branchFilter === 'all') return true
-    return (recBranch || branchesList[0]) === branchFilter
+    const b1 = String(recBranch || branchesList[0] || '').trim()
+    const b2 = String(branchFilter || '').trim()
+    return b1 === b2
   }
 
-  const periodInvoices = useMemo(() => (invoices || []).filter((i) => isInPeriod(i.date) && matchBranch(i.branch)), [invoices, period, today, branchFilter, features.branches])
-  const periodExpenses = useMemo(() => (expenses || []).filter((e) => isInPeriod(e.date) && matchBranch(e.branch)), [expenses, period, today, branchFilter, features.branches])
+  const periodInvoices = useMemo(() => (invoices || []).filter((i) => isInPeriod(i.date) && matchBranch(i.branch)), [invoices, period, today, branchFilter])
+  const periodExpenses = useMemo(() => (expenses || []).filter((e) => isInPeriod(e.date) && matchBranch(e.branch)), [expenses, period, today, branchFilter])
   const periodWasteLogs = useMemo(() => (wasteLogs || []).filter((w) => isInPeriod(w.date)), [wasteLogs, period, today])
 
   const totalSales = periodInvoices.reduce((s, i) => s + Number(i.total || 0), 0)
