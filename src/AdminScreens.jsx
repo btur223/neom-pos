@@ -405,11 +405,16 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
   const periodExpenses = useMemo(() => (expenses || []).filter((e) => isInPeriod(e.date) && matchBranch(e.branch)), [expenses, period, today, branchFilter])
   const periodWasteLogs = useMemo(() => (wasteLogs || []).filter((w) => isInPeriod(w.date)), [wasteLogs, period, today])
 
-  const totalSales = periodInvoices.reduce((s, i) => s + Number(i.total || 0), 0)
-  const cashTotal = periodInvoices.filter((i) => i.paymentMethod === 'نقدي').reduce((s, i) => s + Number(i.total || 0), 0)
-  const cardTotal = periodInvoices.filter((i) => i.paymentMethod === 'بطاقة').reduce((s, i) => s + Number(i.total || 0), 0)
-  const transferTotal = periodInvoices.filter((i) => i.paymentMethod === 'تحويل').reduce((s, i) => s + Number(i.total || 0), 0)
-
+ const getInvTotal = (i) => {
+    const t = Number(i.total || 0)
+    if (t > 0) return t
+    const linesSum = (i.lines || []).reduce((acc, l) => acc + (Number(l.price || 0) * Number(l.qty || 1)), 0)
+    return Math.max(0, linesSum - Number(i.discount || 0))
+  }
+  const totalSales = periodInvoices.reduce((s, i) => s + getInvTotal(i), 0)
+  const cashTotal = periodInvoices.filter((i) => i.paymentMethod === 'نقدي').reduce((s, i) => s + getInvTotal(i), 0)
+  const cardTotal = periodInvoices.filter((i) => i.paymentMethod === 'بطاقة').reduce((s, i) => s + getInvTotal(i), 0)
+  const transferTotal = periodInvoices.filter((i) => i.paymentMethod === 'تحويل').reduce((s, i) => s + getInvTotal(i), 0)
   const totalExpenses = periodExpenses.reduce((s, e) => s + Number(e.amount || 0), 0)
   const totalWaste = periodWasteLogs.reduce((s, w) => s + Number(w.cost_loss || 0), 0)
   const lowStock = (ingredients || []).filter((ing) => Number(ing.stock || 0) <= Number(ing.minStock || 500))
