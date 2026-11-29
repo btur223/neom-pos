@@ -1522,7 +1522,7 @@ const [ocrScanning, setOcrScanning] = useState(false)
         </div>
       )}
 
-      {subTab === 'audit' && (
+     {subTab === 'waste' && (
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm space-y-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-extrabold text-sm text-[#123B36] dark:text-white">
@@ -1658,7 +1658,10 @@ const [ocrScanning, setOcrScanning] = useState(false)
   const [currency, setCurrency] = useState(settings?.currency || 'ر.ع')
   const [seeding, setSeeding] = useState(false)
   const [seedDone, setSeedDone] = useState(false)
-
+const [hhEnabled, setHhEnabled] = useState(() => !!settings?.happyHour?.enabled)
+  const [hhStart, setHhStart] = useState(() => settings?.happyHour?.start || '16:00')
+  const [hhEnd, setHhEnd] = useState(() => settings?.happyHour?.end || '18:00')
+  const [hhPercent, setHhPercent] = useState(() => settings?.happyHour?.percent || 15)
   const defaultFeatures = {
     fraudDetection: true,
     blindStocktake: true,
@@ -1858,10 +1861,11 @@ saveStaffList(updated)
 
   async function saveSettings(e) {
     e.preventDefault()
+    const happyHour = { enabled: hhEnabled, start: hhStart, end: hhEnd, percent: Number(hhPercent || 0) }
     if (settings?.id && settings.id !== 'main') {
-      await db.updateShared('settings', settings.id, { shopName, currency, features, coupons, branches })
+      await db.updateShared('settings', settings.id, { shopName, currency, features, coupons, branches, happyHour })
     } else {
-      await db.insertShared('settings', { shopName, currency, features, coupons, branches })
+      await db.insertShared('settings', { shopName, currency, features, coupons, branches, happyHour })
     }
     alert(lang === 'en' ? 'Settings saved successfully!' : 'تم حفظ الإعدادات بنجاح')
   }
@@ -1933,10 +1937,30 @@ saveStaffList(updated)
               </div>
             </div>
           ))}
-          ))}
         </div>
       </div>
-
+{features.happyHour && (
+        <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="font-extrabold text-xs text-amber-900">⏰ ضبط وقت ونسبة ساعات السعادة (Happy Hour)</span>
+            <input type="checkbox" checked={hhEnabled} onChange={(e) => setHhEnabled(e.target.checked)} className="w-4 h-4 accent-[#123B36]" />
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <label className="block text-[11px] font-bold mb-1">من الساعة</label>
+              <input type="time" value={hhStart} onChange={(e) => setHhStart(e.target.value)} className="w-full p-2 rounded-lg bg-white border font-bold" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">إلى الساعة</label>
+              <input type="time" value={hhEnd} onChange={(e) => setHhEnd(e.target.value)} className="w-full p-2 rounded-lg bg-white border font-bold" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold mb-1">نسبة الخصم %</label>
+              <input type="number" min="1" max="100" value={hhPercent} onChange={(e) => setHhPercent(e.target.value)} className="w-full p-2 rounded-lg bg-white border font-bold" />
+            </div>
+          </div>
+        </div>
+      )}
       {features.branches && (
         <div className="bg-white p-5 rounded-2xl shadow-sm space-y-3 border border-[#123B36]/10">
           <h3 className="font-extrabold text-sm flex items-center gap-2"><Store size={16} /> {lang === 'en' ? 'Branches Management' : 'إدارة الفروع (افتتاح فرع جديد أو إغلاق فرع)'}</h3>
