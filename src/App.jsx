@@ -60,7 +60,7 @@ useEffect(() => {
       const shiftBizDay = new Date(new Date(openShift.opened_at).getTime() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10)
       const currentBizDay = todayStr()
       if (shiftBizDay < currentBizDay && now.getHours() >= 4) {
-        const shiftInvoices = (invoices ||).filter((i) => i.date === shiftBizDay || new Date(i.createdAt || i.date) >= new Date(openShift.opened_at))
+        const shiftInvoices = (invoices || []).filter((i) => i.date === shiftBizDay || new Date(i.createdAt || i.date) >= new Date(openShift.opened_at))
         const cashSales = shiftInvoices.filter((i) => i.paymentMethod === 'نقدي').reduce((s, i) => s + Number(i.total || 0), 0)
         const cardSales = shiftInvoices.filter((i) => i.paymentMethod !== 'نقدي').reduce((s, i) => s + Number(i.total || 0), 0)
         const expected = Number(openShift.opening_cash || 0) + cashSales
