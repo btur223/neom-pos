@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { ShoppingCart, Truck, LayoutDashboard, Boxes, SlidersHorizontal, LogOut, Trash2, CheckCircle2, Search, Award, AlertTriangle, Clock, Download, QrCode, X, PauseCircle, PlayCircle, Percent, StickyNote, Coffee, CalendarClock, Store } from 'lucide-react'
 import { db } from './lib/db'
 import { auth } from './lib/auth'
@@ -158,7 +158,7 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
         {activeTab === 'settings' && <SettingsScreen settings={settings} lang={lang} />}
       </main>
 
-      {showShiftModal && <ShiftModal openShift={openShift} shifts={shifts} invoices={invoices} user={user} currency={settings.currency || 'ر.ع'} onClose={() => setShowShiftModal(false)} />}
+{showShiftModal && <ShiftModal openShift={openShift} shifts={shifts} invoices={invoices} items={items} user={user} currency={settings.currency || 'ر.ع'} onClose={() => setShowShiftModal(false)} />}
       {showQrModal && <QrMenuModal shopName={settings.shopName || 'نيوم'} onClose={() => setShowQrModal(false)} />}
     </div>
   )
@@ -198,7 +198,31 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
   const [offlineQueue, setOfflineQueue] = useState(() => {
     try { return JSON.parse(localStorage.getItem('neom_offline_invoices') || '[]') } catch { return [] }
   })
-
+const [nowTick, setNowTick] = useState(Date.now())
+   const pendingOrders = (tableOrders || []).filter((o) => o.status === 'pending')
+  const prevPendingRef = useRef(pendingOrders.length)
+  useEffect(() => {
+    const t = setInterval(() => setNowTick(Date.now()), 15000)
+    return () => clearInterval(t)
+  }, [])
+  useEffect(() => {
+    if (pendingOrders.length > prevPendingRef.current) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)()
+        const osc = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.type = 'sine'
+        osc.frequency.value = 880
+        gain.gain.setValueAtTime(0.15, ctx.currentTime)
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5)
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.start()
+        osc.stop(ctx.currentTime + 0.5)
+      } catch {}
+    }
+    prevPendingRef.current = pendingOrders.length
+  }, [pendingOrders.length])
   useEffect(() => {
     const goOnline = async () => {
       setIsOnline(true)
@@ -265,7 +289,6 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
     }, 150)
   }
 
-  const pendingOrders = (tableOrders || []).filter((o) => o.status === 'pending')
   const visibleItems = useMemo(() => (items || []).filter((i) => !(features.itemAvailability && i.out_of_stock)), [items, features.itemAvailability])
   const cats = useMemo(() => ['الكل', ...new Set(visibleItems.map((i) => i.category).filter(Boolean))], [visibleItems])
   const filtered = useMemo(() => visibleItems.filter((i) => (cat === 'الكل' || i.category === cat) && (!q || i.name.includes(q) || (i.name_en && i.name_en.toLowerCase().includes(q.toLowerCase())))), [visibleItems, cat, q])
@@ -435,7 +458,7 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
         setActiveTableOrder(null)
       }
       setLastReceipt({ ...inv, lines: cart, phone: cleanPhone, earnedPts, note: orderNote, discount: totalDiscount })
-      setCart([])
+     setCart([])
       setLastSentCart([])
       setRedeemDiscount(0)
       setManualDiscount('')
@@ -443,6 +466,7 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
       setOrderNote('')
       setPhone('')
       setSplitCash('')
+      setSplitCount(1)
       setCashTendered('')
     } finally {
       setBusy(false)
@@ -455,30 +479,7 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
     const target = rec.phone ? (rec.phone.startsWith('968') ? rec.phone : `968${rec.phone}`) : ''
     window.open('https://wa.me' + target + '?text=' + encodeURIComponent(msg), '_blank')
   }   
-const [nowTick, setNowTick] = useState(Date.now())
-  const prevPendingRef = useRef(pendingOrders.length)
-  useEffect(() => {
-    const t = setInterval(() => setNowTick(Date.now()), 15000)
-    return () => clearInterval(t)
-  }, [])
-  useEffect(() => {
-    if (pendingOrders.length > prevPendingRef.current) {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)()
-        const osc = ctx.createOscillator()
-        const gain = ctx.createGain()
-        osc.type = 'sine'
-        osc.frequency.value = 880
-        gain.gain.setValueAtTime(0.15, ctx.currentTime)
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5)
-        osc.connect(gain)
-        gain.connect(ctx.destination)
-        osc.start()
-        osc.stop(ctx.currentTime + 0.5)
-      } catch {}
-    }
-    prevPendingRef.current = pendingOrders.length
-  }, [pendingOrders.length])
+
  return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
       <div className="lg:col-span-2 space-y-2.5">
@@ -1073,7 +1074,7 @@ const [ocrMatBusy, setOcrMatBusy] = useState(false)
     </div>
   )
 }
-                  function ShiftModal({ openShift, shifts, invoices, user, currency, onClose }) {
+                  function ShiftModal({ openShift, shifts, invoices, items = [], user, currency, onClose }) {
   const [cashInput, setCashInput] = useState('')
   const todayInvoices = (invoices || []).filter((i) => i.date === todayStr())
   const cashSales = todayInvoices.filter((i) => i.paymentMethod === 'نقدي').reduce((s, i) => s + Number(i.total || 0), 0)
@@ -1084,30 +1085,67 @@ const [ocrMatBusy, setOcrMatBusy] = useState(false)
     onClose()
   }
 
- async function handleClose() {
+  async function handleClose() {
     const expected = Number(openShift.opening_cash || 0) + cashSales
     const actual = Number(cashInput || 0)
     const diff = actual - expected
     await db.updateShared('shifts', openShift.id, { closing_cash: actual, expected_cash: expected, cash_sales: cashSales, card_sales: cardSales, status: 'closed', closed_at: new Date().toISOString() })
 
-    const headers = ['التاريخ', 'الكاشير', 'عدد الفواتير', 'الرصيد الافتتاحي', 'مبيعات الكاش', 'مبيعات البطاقة', 'الإجمالي', 'الكاش المتوقع', 'الكاش الفعلي', 'الفرق']
-    const row = [
-      todayStr(),
-      openShift.cashier_name || user?.displayName || '',
-      todayInvoices.length,
-      Number(openShift.opening_cash || 0).toFixed(3),
-      cashSales.toFixed(3),
-      cardSales.toFixed(3),
-      (cashSales + cardSales).toFixed(3),
-      expected.toFixed(3),
-      actual.toFixed(3),
-      diff.toFixed(3),
+    const soldItemsMap = {}
+    const catMap = {}
+    let totalBeforeDiscount = 0
+    let totalDiscounts = 0
+
+    todayInvoices.forEach((inv) => {
+      totalDiscounts += Number(inv.discount || 0)
+      ;(inv.lines || []).forEach((l) => {
+        const itemName = l.baseName || l.name
+        const lineTotal = Number(l.price || 0) * Number(l.qty || 1)
+        totalBeforeDiscount += lineTotal
+        if (!soldItemsMap[itemName]) soldItemsMap[itemName] = { name: itemName, qty: 0, price: Number(l.price || 0), total: 0 }
+        soldItemsMap[itemName].qty += Number(l.qty || 1)
+        soldItemsMap[itemName].total += lineTotal
+
+        const foundItem = (items || []).find((it) => it.id === l.id || it.name === itemName)
+        const catName = foundItem?.category || 'عام'
+        if (!catMap[catName]) catMap[catName] = { category: catName, qty: 0, total: 0 }
+        catMap[catName].qty += Number(l.qty || 1)
+        catMap[catName].total += lineTotal
+      })
+    })
+
+    const soldRows = Object.values(soldItemsMap).sort((a, b) => b.qty - a.qty).map((x) => [x.name, x.qty, x.price.toFixed(3), x.total.toFixed(3)])
+    const catRows = Object.values(catMap).sort((a, b) => b.total - a.total).map((c) => [c.category, c.qty, c.total.toFixed(3)])
+    const netSales = cashSales + cardSales
+
+    const csvLines = [
+      ['تقرير المبيعات اليومي وإغلاق الوردية', todayStr()],
+      ['الكاشير', openShift.cashier_name || user?.displayName || ''],
+      [],
+      ['الأصناف المباعة اليوم', 'الكمية', 'السعر', 'الإجمالي'],
+      ...soldRows,
+      [],
+      ['ملخص الفئات المباعة', 'إجمالي العدد', 'الإجمالي'],
+      ...catRows,
+      [],
+      ['الإجمالي قبل الخصم', '', '', totalBeforeDiscount.toFixed(3)],
+      ['إجمالي الخصومات', '', '', totalDiscounts.toFixed(3)],
+      ['صافي المبيعات بعد الخصم', '', '', netSales.toFixed(3)],
+      [],
+      ['مطابقة الصندوق (الوردية)', 'المبلغ'],
+      ['الرصيد الافتتاحي', Number(openShift.opening_cash || 0).toFixed(3)],
+      ['مبيعات الكاش', cashSales.toFixed(3)],
+      ['مبيعات البطاقة/التحويل', cardSales.toFixed(3)],
+      ['الكاش المتوقع بالدرج', expected.toFixed(3)],
+      ['الكاش الفعلي المعدود', actual.toFixed(3)],
+      ['الفرق (عجز/زيادة)', diff.toFixed(3)],
     ]
-    const csv = '\uFEFF' + [headers, row].map((r) => r.join(',')).join('\n')
+
+    const csv = '\uFEFF' + csvLines.map((r) => r.join(',')).join('\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `shift-close-${todayStr()}.csv`
+    a.download = `Neom-Daily-Report-${todayStr()}.csv`
     a.click()
 
     onClose()
