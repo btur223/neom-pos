@@ -8,7 +8,7 @@ import { DashboardScreen, InventoryScreen, SettingsScreen } from './AdminScreens
 import { scanDocumentOcr } from './lib/ocr'
 import { tCat, tItem } from './lib/i18nMenu'
 
-const todayStr = () => new Date().toISOString().slice(0, 10)
+const todayStr = () => new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10)
 const fmt = (n) => Number(n || 0).toFixed(3)
 
 export default function App() {
@@ -53,7 +53,87 @@ const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) 
   const lowStockItems = (ingredients || []).filter((i) => Number(i.stock || 0) <= Number(i.minStock || 500))
   const expiringItems = f.expiryCredit ? (shipments || []).filter((s) => s.expiry_date && ((new Date(s.expiry_date) - new Date(todayStr())) / (1000 * 60 * 60 * 24)) <= 5 && ((new Date(s.expiry_date) - new Date(todayStr())) / (1000 * 60 * 60 * 24)) >= -2) : []
   const openShift = (shifts || []).find((s) => s.status === 'open')
+useEffect(() => {
+    if (!openShift) return
+    const checkAutoClose = async () => {
+      const now = new Date()
+      const shiftBizDay = new Date(new Date(openShift.opened_at).getTime() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      const currentBizDay = todayStr()
+      if (shiftBizDay < currentBizDay && now.getHours() >= 4) {
+        const shiftInvoices = (invoices ||).filter((i) => i.date === shiftBizDay || new Date(i.createdAt || i.date) >= new Date(openShift.opened_at))
+        const cashSales = shiftInvoices.filter((i) => i.paymentMethod === 'نقدي').reduce((s, i) => s + Number(i.total || 0), 0)
+        const cardSales = shiftInvoices.filter((i) => i.paymentMethod !== 'نقدي').reduce((s, i) => s + Number(i.total || 0), 0)
+        const expected = Number(openShift.opening_cash || 0) + cashSales
 
+        await db.updateShared('shifts', openShift.id, {
+          closing_cash: expected,
+          expected_cash: expected,
+          cash_sales: cashSales,
+          card_sales: cardSales,
+          status: 'closed',
+          closed_at: new Date().toISOString(),
+          auto_closed: true,
+        })
+
+        const soldItemsMap = {}
+        const catMap = {}
+        let totalBeforeDiscount = 0
+        let totalDiscounts = 0
+
+        shiftInvoices.forEach((inv) => {
+          totalDiscounts += Number(inv.discount || 0)
+          ;(inv.lines ||).forEach((l) => {
+            const itemName = l.baseName || l.name
+            const lineTotal = Number(l.price || 0) * Number(l.qty || 1)
+            totalBeforeDiscount += lineTotal
+            if (!soldItemsMap[itemName]) soldItemsMap[itemName] = { name: itemName, qty: 0, price: Number(l.price || 0), total: 0 }
+            soldItemsMap[itemName].qty += Number(l.qty || 1)
+            soldItemsMap[itemName].total += lineTotal
+
+            const foundItem = (items ||).find((it) => it.id === l.id || it.name === itemName)
+            const catName = foundItem?.category || 'عام'
+            if (!catMap[catName]) catMap[catName] = { category: catName, qty: 0, total: 0 }
+            catMap[catName].qty += Number(l.qty || 1)
+            catMap[catName].total += lineTotal
+          })
+        })
+
+        const soldRows = Object.values(soldItemsMap).sort((a, b) => b.qty - a.qty).map((x) => [x.name, x.qty, x.price.toFixed(3), x.total.toFixed(3)])
+        const catRows = Object.values(catMap).sort((a, b) => b.total - a.total).map((c) => [c.category, c.qty, c.total.toFixed(3)])
+
+        const csvLines = [
+          ['تقرير المبيعات اليومي (إغلاق تلقائي 4:00 ص)', shiftBizDay],
+          ['الكاشير', openShift.cashier_name || ''],
+,
+          ['الأصناف المباعة', 'الكمية', 'السعر', 'الإجمالي'],
+          ...soldRows,
+,
+          ['ملخص الفئات المباعة', 'إجمالي العدد', 'الإجمالي'],
+          ...catRows,
+,
+          ['الإجمالي قبل الخصم', '', '', totalBeforeDiscount.toFixed(3)],
+          ['إجمالي الخصومات', '', '', totalDiscounts.toFixed(3)],
+          ['صافي المبيعات بعد الخصم', '', '', (cashSales + cardSales).toFixed(3)],
+,
+          ['ملخص الصندوق', 'المبلغ'],
+          ['الرصيد الافتتاحي', Number(openShift.opening_cash || 0).toFixed(3)],
+          ['مبيعات الكاش', cashSales.toFixed(3)],
+          ['مبيعات البطاقة/التحويل', cardSales.toFixed(3)],
+          ['الكاش المتوقع بالدرج', expected.toFixed(3)],
+        ]
+
+        const csv = '\uFEFF' + csvLines.map((r) => r.join(',')).join('\n')
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = `Neom-Daily-Report-${shiftBizDay}.csv`
+        a.click()
+      }
+    }
+    checkAutoClose()
+    const timer = setInterval(checkAutoClose, 30000)
+    return () => clearInterval(timer)
+  }, [openShift, invoices, items])
   function exportInvoicesCsv() {
     const headers = ['رقم الطلب', 'التاريخ', 'الفرع', 'الكاشير', 'طريقة الدفع', 'الخصم', 'الإجمالي']
     const rows = (invoices || []).map((inv) => [inv.number, inv.date, inv.branch || '', inv.cashierName || '', inv.paymentMethod || '', fmt(inv.discount || 0), fmt(inv.total)])
@@ -308,10 +388,9 @@ const [nowTick, setNowTick] = useState(Date.now())
     const now = new Date()
     const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
     const { start, end, percent } = settings.happyHour
-    if (start && end && hhmm >= start && hhmm <= end && Number(percent) > 0) {
-      return (subTotal * Number(percent)) / 100
-    }
-    return 0
+    if (!start || !end || Number(percent) <= 0) return 0
+    const isWithin = start <= end ? (hhmm >= start && hhmm <= end) : (hhmm >= start || hhmm <= end)
+    return isWithin ? (subTotal * Number(percent)) / 100 : 0
   }, [features?.happyHour, settings?.happyHour, subTotal])
   const totalDiscount = redeemDiscount + extraDiscount + couponDiscount + happyHourDiscount
   const total = Math.max(0, subTotal - totalDiscount)
