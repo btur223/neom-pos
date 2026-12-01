@@ -371,7 +371,7 @@ const [nowTick, setNowTick] = useState(Date.now())
     }, 150)
   }
 
-  const visibleItems = useMemo(() => (items || []).filter((i) => !(features.itemAvailability && i.out_of_stock)), [items, features.itemAvailability])
+  const visibleItems = useMemo(() => (items || []).filter((i) => !(features.itemAvailability && i.out_of_stock) && i.category !== 'الإضافات'), [items, features.itemAvailability])
   const cats = useMemo(() => ['الكل', ...new Set(visibleItems.map((i) => i.category).filter(Boolean))], [visibleItems])
   const filtered = useMemo(() => visibleItems.filter((i) => (cat === 'الكل' || i.category === cat) && (!q || i.name.includes(q) || (i.name_en && i.name_en.toLowerCase().includes(q.toLowerCase())))), [visibleItems, cat, q])
   const cleanPhone = phone.replace(/\D/g, '')
@@ -394,9 +394,15 @@ const [nowTick, setNowTick] = useState(Date.now())
     const isWithin = start <= end ? (hhmm >= start && hhmm <= end) : (hhmm >= start || hhmm <= end)
     return isWithin ? (subTotal * Number(percent)) / 100 : 0
   }, [features?.happyHour, settings?.happyHour, subTotal])
-  const totalDiscount = redeemDiscount + extraDiscount + couponDiscount + happyHourDiscount
-  const total = Math.max(0, subTotal - totalDiscount)
-     const perPersonAmount = splitCount > 1 ? total / splitCount : total
+ const totalDiscount = Number(redeemDiscount || 0) + Number(extraDiscount || 0) + Number(couponDiscount || 0) + Number(happyHourDiscount || 0)
+  const total = Math.max(0, Number(subTotal || 0) - totalDiscount)
+  const [splitMode, setSplitMode] = useState(false)
+  const [splitSelected, setSplitSelected] = useState({})
+  const splitTotal = (cart || []).reduce((s, c) => {
+    const key = c.cartKey || c.id
+    const pickedQty = Math.min(Number(c.qty || 1), Number(splitSelected[key] || 0))
+    return s + Number(c.price || 0) * pickedQty
+  }, 0)
 
   const commissionAmount = Number(((total * commRate) / 100).toFixed(3))
   const nextOrderNum = `#${String((invoices || []).filter((inv) => inv.date === todayStr()).length + offlineQueue.length + 1).padStart(2, '0')}`
@@ -415,14 +421,13 @@ const [nowTick, setNowTick] = useState(Date.now())
     })
   }
 
+ const [selectedAddons, setSelectedAddons] = useState([])
   function handleItemClick(item) {
-    const isDrink = ['القهوة الساخنة', 'القهوة الباردة', 'موهيتو', 'سموثي', 'عصائر فريش', 'ميلك شيك', 'المشروبات الساخنة'].includes(item.category)
-    if (features.modifiers && !rushActive && isDrink) {
+    const addonItems = (items || []).filter((it) => it.category === 'الإضافات' && !it.out_of_stock)
+    if (features.modifiers && !rushActive && addonItems.length > 0) {
       setModItem(item)
-      setModSize('وسط')
-      setModMilk('حليب عادي')
       setModSugar('سكر عادي')
-      setModExtraShot(false)
+      setSelectedAddons([])
     } else {
       pushToCart(item)
     }
@@ -432,12 +437,27 @@ const [nowTick, setNowTick] = useState(Date.now())
     if (!modItem) return
     const parts = []
     let extra = 0
-    if (modSize === 'كبير') { parts.push('كبير'); extra += 0.300 }
-    if (modMilk !== 'حليب عادي') { parts.push(modMilk); extra += 0.300 }
     if (modSugar !== 'سكر عادي') parts.push(modSugar)
-    if (modExtraShot) { parts.push('إكسترا شوت'); extra += 0.300 }
-    pushToCart(modItem, parts.join('، '), extra)
+    selectedAddons.forEach((ad) => {
+      parts.push(ad.name)
+      extra += Number(ad.price || 0)
+    })
+    const label = parts.join(' + ')
+    const finalPrice = Number(modItem.price) + extra
+    const finalName = label ? `${modItem.name} (${label})` : modItem.name
+    const cartKey = `${modItem.id}_${label}`
+    const addonNames = selectedAddons.map((ad) => ad.name)
+    setCart((prev) => {
+      const idx = prev.findIndex((x) => (x.cartKey || x.id) === cartKey)
+      if (idx > -1) {
+        const c = [...prev]
+        c[idx].qty += 1
+        return c
+      }
+      return [...prev, { id: modItem.id, cartKey, baseName: modItem.name, name: finalName, name_en: modItem.name_en, price: finalPrice, qty: 1, addons: addonNames }]
+    })
     setModItem(null)
+    setSelectedAddons([])
   }
 
   function applyCouponCode() {
@@ -471,25 +491,37 @@ const [nowTick, setNowTick] = useState(Date.now())
 
   async function checkout() {
     if (!cart.length || busy) return
+    const isSplitting = splitMode && splitTotal > 0
+    const activeLines = isSplitting
+      ? cart.map((c) => {
+          const key = c.cartKey || c.id
+          const q = Math.min(Number(c.qty || 1), Number(splitSelected[key] || 0))
+          return q > 0 ? { ...c, qty: q } : null
+        }).filter(Boolean)
+      : cart
+    if (!activeLines.length) return
+    const activeTotal = isSplitting ? splitTotal : total
+    const activeDiscount = isSplitting ? 0 : totalDiscount
+
     setBusy(true)
     try {
-      const splitNote = payMethod === 'مزدوج' ? ` [دفع مزدوج: نقدي ${fmt(splitCash)} + بطاقة ${fmt(Math.max(0, total - Number(splitCash || 0)))}]` : ''
+      const splitNote = payMethod === 'مزدوج' ? ` [دفع مزدوج: نقدي ${fmt(splitCash)} + بطاقة ${fmt(Math.max(0, activeTotal - Number(splitCash || 0)))}]` : ''
       const invoicePayload = {
         date: todayStr(),
         number: nextOrderNum,
-        total,
-        discount: totalDiscount,
+        total: activeTotal,
+        discount: activeDiscount,
         note: (orderNote.trim() + splitNote).trim() || null,
-        amountPaid: total,
-        paymentMethod: payMethod === 'مزدوج' ? 'نقدي' : payMethod,
-        lines: cart,
+        amountPaid: activeTotal,
+        paymentMethod: payMethod === 'نقدي' ? 'مزدوج' : payMethod,
+        lines: activeLines,
         cashierId: user.id,
         cashierName: user.displayName,
         customerPhone: cleanPhone || null,
         stockDeducted: true,
         branch: currentBranch || 'الفرع الرئيسي',
         channel,
-        commission: commissionAmount,
+        commission: Number(((activeTotal * commRate) / 100).toFixed(3)),
       }
 
       let inv = invoicePayload
@@ -499,55 +531,68 @@ const [nowTick, setNowTick] = useState(Date.now())
         localStorage.setItem('neom_offline_invoices', JSON.stringify(nextQ))
       } else {
         inv = await db.insertShared('invoices', invoicePayload)
-        for (const line of cart) {
-          const itemNameForRec = line.baseName || line.name
-          const rec = recipes.find((r) => r.itemId === line.id || r.itemName === itemNameForRec)
-          if (rec && rec.lines) {
-            for (const rl of rec.lines) {
-              const ing = ingredients.find((x) => x.id === rl.ingredientId || x.name === rl.name)
-              if (ing) await db.incrementShared('ingredients', ing.id, 'stock', -(Number(rl.qty) * line.qty))
+        for (const line of activeLines) {
+          const namesToDeduct = [line.baseName || line.name, ...(line.addons || [])]
+          for (const itemNameForRec of namesToDeduct) {
+            const rec = recipes.find((r) => (r.itemId === line.id && itemNameForRec === (line.baseName || line.name)) || r.itemName === itemNameForRec)
+            if (rec && rec.lines) {
+              for (const rl of rec.lines) {
+                const ing = ingredients.find((x) => x.id === rl.ingredientId || x.name === rl.name)
+                if (ing) await db.incrementShared('ingredients', ing.id, 'stock', -(Number(rl.qty) * line.qty))
+              }
             }
           }
         }
-        if (features.auditTrail && totalDiscount > 0) {
+        if (features.auditTrail && activeDiscount > 0) {
           await db.insertShared('audit_logs', {
-            action: `خصم يدوي (${fmt(totalDiscount)} ${currency})`,
+            action: `خصم يدوي (${fmt(activeDiscount)} ${currency})`,
             user_name: user.displayName,
-            details: `فاتورة ${nextOrderNum} - الإجمالي ${fmt(total)} ${currency}`,
+            details: `فاتورة ${nextOrderNum} - الإجمالي ${fmt(activeTotal)} ${currency}`,
             created_at: new Date().toISOString(),
           })
         }
-      }
-   const earnedPts = Math.floor(total * 10)
-      const cupsCount = cart.reduce((s, l) => s + Number(l.qty || 1), 0)
-      if (cleanPhone.length >= 8 && isOnline) {
-        if (customer) {
-          const nextPts = Math.max(0, Number(customer.points || 0) - (redeemDiscount > 0 ? 50 : 0) + earnedPts)
-          const nextStamps = ((Number(customer.stamps || 0) + cupsCount) % 8)
-          await db.updateShared('customers', customer.id, {
-            points: nextPts,
-            stamps: nextStamps,
-            total_spent: Number(customer.total_spent || 0) + total,
-            visits: Number(customer.visits || 0) + 1
-          })
-        } else {
-          await db.insertShared('customers', { phone: cleanPhone, points: earnedPts, stamps: cupsCount % 8, total_spent: total, visits: 1 })
+        const earnedPts = Math.floor(activeTotal * 10)
+        const cupsCount = activeLines.reduce((s, l) => s + Number(l.qty || 1), 0)
+        if (cleanPhone.length >= 8 && isOnline) {
+          if (customer) {
+            const nextPts = Math.max(0, Number(customer.points || 0) - (!isSplitting && redeemDiscount > 0 ? 50 : 0) + earnedPts)
+            const nextStamps = ((Number(customer.stamps || 0) + cupsCount) % 8)
+            await db.updateShared('customers', customer.id, {
+              points: nextPts,
+              stamps: nextStamps,
+              total_spent: Number(customer.total_spent || 0) + activeTotal,
+              visits: Number(customer.visits || 0) + 1
+            })
+          } else {
+            await db.insertShared('customers', { phone: cleanPhone, points: earnedPts, stamps: cupsCount % 8, total_spent: activeTotal, visits: 1 })
+          }
         }
       }
-      if (activeTableOrder && isOnline) {
-        await db.updateShared('table_orders', activeTableOrder.id, { status: 'completed' })
-        setActiveTableOrder(null)
+
+      setReceipt(inv)
+      if (isSplitting) {
+        const remainingCart = cart.map((c) => {
+          const key = c.cartKey || c.id
+          const paidQty = Math.min(Number(c.qty || 1), Number(splitSelected[key] || 0))
+          const leftQty = Number(c.qty || 1) - paidQty
+          return leftQty > 0 ? { ...c, qty: leftQty } : null
+        }).filter(Boolean)
+        setCart(remainingCart)
+        setSplitSelected({})
+        if (!remainingCart.length) setSplitMode(false)
+      } else {
+        setCart([])
+        setLastSentCart([])
+        setManualDiscount('')
+        setRedeemDiscount(0)
+        setAppliedCoupon(null)
+        setCouponInput('')
+        setOrderNote('')
+        setPhone('')
+        setSplitMode(false)
+        setSplitSelected({})
       }
-      setLastReceipt({ ...inv, lines: cart, phone: cleanPhone, earnedPts, note: orderNote, discount: totalDiscount })
-     setCart([])
-      setLastSentCart([])
-      setRedeemDiscount(0)
-      setManualDiscount('')
-      setAppliedCoupon(null)
-      setOrderNote('')
-      setPhone('')
       setSplitCash('')
-      setSplitCount(1)
       setCashTendered('')
     } finally {
       setBusy(false)
@@ -788,23 +833,42 @@ const [nowTick, setNowTick] = useState(Date.now())
               )}
             </div>
           )}
-{total > 0 && (
-              <div className="bg-[#F4F1EA] dark:bg-slate-800 p-2 rounded-xl text-[11px] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-[#123B36] dark:text-slate-300">{lang === 'en' ? 'Split:' : 'تقسيم الفاتورة:'}</span>
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <button key={n} type="button" onClick={() => setSplitCount(n)} className={`w-6 h-6 rounded-lg font-extrabold text-[11px] ${splitCount === n ? 'bg-[#123B36] text-white' : 'bg-white dark:bg-slate-700 text-[#123B36] dark:text-white'}`}>
-                      {n}
-                    </button>
-                  ))}
-                </div>
-                {splitCount > 1 && (
-                  <span className="font-extrabold text-amber-800 dark:text-amber-300">
-                    {fmt(total / splitCount)} {currency} / {lang === 'en' ? 'person' : 'شخص'}
-                  </span>
-                )}
-              </div>
-            )}
+{cart.length > 0 && (
+                      <div className="bg-[#F4F1EA] dark:bg-slate-800 p-2.5 rounded-xl text-[11px] space-y-2 border border-[#123B36]/10">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-[#123B36] dark:text-slate-200">✂️ تقسيم الفاتورة (كل شخص يحاسب مشروبه)</span>
+                          <button
+                            type="button"
+                            onClick={() => { setSplitMode((v) => !v); setSplitSelected({}) }}
+                            className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] transition ${splitMode ? 'bg-amber-600 text-white' : 'bg-white text-[#123B36] border'}`}
+                          >
+                            {splitMode ? 'إلغاء التقسيم' : 'تحديد أصناف شخص'}
+                          </button>
+                        </div>
+                        {splitMode && (
+                          <div className="space-y-1.5 pt-1 border-t border-black/10">
+                            {cart.map((c) => {
+                              const key = c.cartKey || c.id
+                              const picked = Number(splitSelected[key] || 0)
+                              return (
+                                <div key={key} className="flex items-center justify-between bg-white px-2 py-1 rounded-lg">
+                                  <span className="font-bold text-slate-800 truncate max-w-[140px]">{c.name} ({c.qty})</span>
+                                  <div className="flex items-center gap-1.5">
+                                    <button type="button" onClick={() => setSplitSelected((p) => ({ ...p, [key]: Math.max(0, picked - 1) }))} className="w-6 h-6 rounded bg-slate-200 font-black">-</button>
+                                    <span className="w-4 text-center font-extrabold text-[#123B36]">{picked}</span>
+                                    <button type="button" onClick={() => setSplitSelected((p) => ({ ...p, [key]: Math.min(Number(c.qty || 1), picked + 1) }))} className="w-6 h-6 rounded bg-[#123B36] text-white font-black">+</button>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                            <div className="flex justify-between font-extrabold text-amber-900 pt-1">
+                              <span>حساب هذا الشخص:</span>
+                              <span>{fmt(splitTotal)} {currency}</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
           {totalDiscount > 0 && (
             <div className="flex justify-between text-xs font-bold text-red-600">
               <span>{lang === 'en' ? 'Discount:' : 'إجمالي الخصم:'}</span>
@@ -813,24 +877,28 @@ const [nowTick, setNowTick] = useState(Date.now())
           )}
 
           <div className="flex justify-between font-extrabold text-lg">
-            <span>{lang === 'en' ? 'Total:' : 'الإجمالي:'}</span>
-            <span>{fmt(total)} {currency}</span>
-          </div>
+                      <span>{splitMode && splitTotal > 0 ? 'حساب هذا الشخص:' : (lang === 'en' ? 'Total:' : 'الإجمالي:')}</span>
+                      <span>{fmt(splitMode && splitTotal > 0 ? splitTotal : total)} {currency}</span>
+                    </div>
 
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => printBaristaTicket()}
-              disabled={!cart.length && !lastSentCart.length}
-              className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#123B36] font-extrabold text-xs shadow-sm disabled:opacity-40"
-            >
-              {lang === 'en' ? 'Barista KOT' : 'تذكرة باريستا'}
-            </button>
-            {canCheckout && (
-              <button onClick={checkout} disabled={!cart.length || busy} className="flex-[1.4] py-2.5 rounded-xl bg-[#123B36] hover:bg-[#123B36]/90 text-white font-extrabold text-sm disabled:opacity-40">
-                {busy ? '...' : (lang === 'en' ? 'Complete Sale' : 'إتمام البيع')}
-              </button>
-            )}
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => printBaristaTicket()}
+                        disabled={!cart.length && !lastSentCart.length}
+                        className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#123B36] font-extrabold text-xs shadow disabled:opacity-40"
+                      >
+                        {lang === 'en' ? 'Barista KOT' : 'تذكرة باريستا'}
+                      </button>
+                      {canCheckout && (
+                        <button
+                          onClick={checkout}
+                          disabled={!cart.length || busy || (splitMode && splitTotal <= 0)}
+                          className="flex-[1.4] py-2.5 rounded-xl bg-[#123B36] text-white font-extrabold text-xs shadow disabled:opacity-40"
+                        >
+                          {busy ? '...' : (splitMode && splitTotal > 0 ? `دفع حصة الشخص (${fmt(splitTotal)})` : (lang === 'en' ? 'Complete Sale' : 'إتمام البيع'))}
+                        </button>
+                      )}
           </div>
         </div>
 
@@ -870,46 +938,48 @@ const [nowTick, setNowTick] = useState(Date.now())
 
       {modItem && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-3 shadow-xl text-xs">
+          <div className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-3 shadow-xl text-xs max-h-[85vh] overflow-y-auto">
             <div className="flex justify-between items-center border-b pb-2">
               <h3 className="font-extrabold text-sm text-[#123B36]">{modItem.name}</h3>
               <button onClick={() => setModItem(null)} className="text-gray-400 font-bold text-base">✕</button>
             </div>
             <div>
-              <label className="font-bold block mb-1">الحجم:</label>
-              <div className="flex gap-1.5">
-                {['وسط', 'كبير'].map((sz) => (
-                  <button key={sz} type="button" onClick={() => setModSize(sz)} className={`flex-1 py-2 rounded-xl font-extrabold border ${modSize === sz ? 'bg-[#123B36] text-white' : 'bg-[#F4F1EA]'}`}>
-                    {sz}{sz === 'كبير' ? ' (+0.300)' : ''}
-                  </button>
-                ))}
-                </div>
-         </div>
-             <div>
-              <label className="font-bold block mb-1">نوع الحليب:</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {['حليب عادي', 'حليب شوفان', 'حليب لوز'].map((mk) => (
-                  <button key={mk} type="button" onClick={() => setModMilk(mk)} className={`py-2 rounded-xl font-extrabold border text-[11px] ${modMilk === mk ? 'bg-[#123B36] text-white' : 'bg-[#F4F1EA]'}`}>
-                    {mk}{mk !== 'حليب عادي' ? ' (+0.3)' : ''}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
               <label className="font-bold block mb-1">مستوى السكر:</label>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-4 gap-1.5">
                 {['بدون سكر', 'سكر خفيف', 'سكر عادي', 'سكر زيادة'].map((sg) => (
-                  <button key={sg} type="button" onClick={() => setModSugar(sg)} className={`py-1.5 rounded-xl font-bold border text-[10px] ${modSugar === sg ? 'bg-amber-500 text-white' : 'bg-[#F4F1EA]'}`}>
+                  <button key={sg} type="button" onClick={() => setModSugar(sg)} className={`py-1.5 rounded-xl font-bold border ${modSugar === sg ? 'bg-[#123B36] text-white' : 'bg-gray-50'}`}>
                     {sg.replace('سكر ', '')}
                   </button>
                 ))}
               </div>
             </div>
-            <label className="flex items-center gap-2 bg-[#F4F1EA] p-2.5 rounded-xl font-extrabold cursor-pointer">
-              <input type="checkbox" checked={modExtraShot} onChange={(e) => setModExtraShot(e.target.checked)} />
-              <span>إضافة إكسترا شوت اسبريسو (+0.300 {currency})</span>
-            </label>
-            <button onClick={confirmModifierAdd} className="w-full py-3 rounded-xl bg-emerald-700 text-white font-extrabold text-sm">
+            {(items || []).filter((it) => it.category === 'الإضافات' && !it.out_of_stock).length > 0 && (
+              <div>
+                <label className="font-bold block mb-1.5 text-[#123B36]">الإضافات المتوفرة:</label>
+                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                  {(items || []).filter((it) => it.category === 'الإضافات' && !it.out_of_stock).map((ad) => {
+                    const checked = selectedAddons.some((x) => x.id === ad.id)
+                    return (
+                      <label key={ad.id} className={`flex items-center justify-between gap-2 p-2.5 rounded-xl font-extrabold cursor-pointer border transition ${checked ? 'bg-amber-50 border-amber-400 text-[#123B36]' : 'bg-[#F4F1EA] border-transparent'}`}>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              if (e.target.checked) setSelectedAddons((prev) => [...prev, ad])
+                              else setSelectedAddons((prev) => prev.filter((x) => x.id !== ad.id))
+                            }}
+                          />
+                          <span>{ad.name}</span>
+                        </div>
+                        <span className="text-amber-700">+{fmt(ad.price)} {currency}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            <button onClick={confirmModifierAdd} className="w-full py-3 rounded-xl bg-emerald-700 text-white font-extrabold text-sm shadow">
               إضافة للطلب
             </button>
           </div>
