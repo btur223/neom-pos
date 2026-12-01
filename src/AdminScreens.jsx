@@ -644,17 +644,21 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
     ? { today: 'Today', week: 'Last 7 Days', month: 'This Month', all: 'All Time' }
     : { today: 'اليوم', week: 'آخر 7 أيام', month: 'هذا الشهر', all: 'الإجمالي الكلي' }
 
-  function sendOwnerWhatsAppReport() {
+ function sendOwnerWhatsAppReport() {
     const branchTitle = features.branches ? (branchFilter === 'all' ? 'جميع الفروع' : branchFilter) : ''
     const topTxt = topSelling.length > 0 ? topSelling.slice(0, 3).map((x, i) => `${i + 1}. ${x.name} (${x.qty})`).join('\n') : 'لا يوجد'
-    const msg = `📊 *تقرير المالك - مقهى ${settings?.shopName || 'نيوم'}*\n${branchTitle ? `الفرع: *${branchTitle}*\n` : ''}الفترة: *${periodLabels[period]}* (${today})\n\n💰 *المبيعات (${periodInvoices.length} فاتورة):* ${fmt(totalSales)} ${currency}\n• نقدي: ${fmt(cashTotal)} ${currency}\n• بطاقة: ${fmt(cardTotal)} ${currency}\n• تحويل: ${fmt(transferTotal)} ${currency}\n\n📉 *التكاليف والمصروفات:*\n• تكلفة الخامات (الرسبي): ${fmt(totalCogs)} ${currency}\n• المصروفات: ${fmt(totalExpenses)} ${currency}\n• الهالك والعجز: ${fmt(totalWaste)} ${currency}\n\n✅ *صافي الربح الحقيقي: ${fmt(netProfit)} ${currency}*\n\n🔥 *الأكثر مبيعاً:*\n${topTxt}`
-    window.open('https://wa.me' + encodeURIComponent(msg), '_blank')
+    const msg = `📊 *تقرير المالك - مقهى ${settings?.shopName || 'نيوم'}*\n📅 الفترة: ${periodLabels[period] || today}\n${branchTitle ? `🏪 الفرع: *${branchTitle}*\n` : ''}━━━━━━━━━━━━━━\n💰 المبيعات: *${fmt(totalSales)} ${currency}*\n📦 تكلفة الخامات: *${fmt(totalCogs)} ${currency}*\n📉 الهالك والعجز: *${fmt(totalWasteCost)} ${currency}*\n🧾 المصروفات: *${fmt(totalExp)} ${currency}*\n✅ *صافي الربح: ${fmt(netProfit)} ${currency}*\n━━━━━━━━━━━━━━\n🏆 الأكثر مبيعاً:\n${topTxt}`
+    const waUrl = `https://whatsapp.com{encodeURIComponent(msg)}`
+    const win = window.open(waUrl, '_blank')
+    if (!win) window.location.href = waUrl
   }
 
   function sendLowStockWhatsApp() {
     const listTxt = lowStock.map((ing, i) => `${i + 1}. ${ing.name} (المتبقي: ${ing.stock} ${ing.unit})`).join('\n')
-    const msg = `📦 *طلب نواقص مخزون - مقهى ${settings?.shopName || 'نيوم'}*\nالتاريخ: ${today}\n\nالمواد المطلوبة:\n${listTxt}`
-    window.open('https://wa.me' + encodeURIComponent(msg), '_blank')
+    const msg = `⚠️ *طلب نواقص مخزون - مقهى ${settings?.shopName || 'نيوم'}*\n📅 التاريخ: ${today}\n\nالمواد المطلوبة:\n${listTxt}`
+    const waUrl = `https://whatsapp.com{encodeURIComponent(msg)}`
+    const win = window.open(waUrl, '_blank')
+    if (!win) window.location.href = waUrl
   }
 
   return (
@@ -875,10 +879,16 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
             </div>
             {features.snapExpense && (
               <div className="flex items-center justify-between bg-[#F4F1EA] px-3 py-1.5 rounded-xl text-[11px]">
-                <label className="cursor-pointer font-bold text-[#123B36] flex items-center gap-1.5">
-                  <span>📸 {lang === 'en' ? 'Snap Receipt Photo' : 'تصوير الفاتورة بالكاميرا'}</span>
-                  <input type="file" accept="image/*" capture="environment" onChange={handleSnapReceipt} className="hidden" />
-                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                        <label className="cursor-pointer font-bold text-[#123B36] flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border">
+                          <span>📷 تصوير الفاتورة بالكاميرا</span>
+                          <input type="file" accept="image/*" capture="environment" onChange={handleSnapReceipt} className="hidden" />
+                        </label>
+                        <label className="cursor-pointer font-bold text-white flex items-center gap-1 bg-[#123B36] px-2.5 py-1 rounded-lg">
+                          <span>🖼️ استيراد من الصور / الملفات</span>
+                          <input type="file" accept="image/*,.pdf" onChange={handleSnapReceipt} className="hidden" />
+                        </label>
+                      </div>
                 {expImage && <span className="text-emerald-700 font-extrabold">✓ تم إرفاق الصورة</span>}
               </div>
             )}
@@ -1457,14 +1467,13 @@ const [ocrScanning, setOcrScanning] = useState(false)
                   <div className="text-[#123B36]/65 text-[10px] truncate">{it.category} • <span className="font-extrabold text-amber-800">{fmt(it.price)} {currency}</span></div>
                 </div>
                 <div className="flex items-center justify-between gap-1 pt-1 border-t border-[#123B36]/10">
-                  {features.itemAvailability ? (
-                    <button
+                  <button
+                      type="button"
                       onClick={() => db.updateShared('items', it.id, { out_of_stock: !it.out_of_stock })}
-                      className={`px-1.5 py-0.5 rounded font-bold text-[9px] ${it.out_of_stock ? 'bg-red-600 text-white' : 'bg-emerald-100 text-emerald-800'}`}
+                      className={`px-2 py-0.5 rounded font-bold text-[10px] transition active:scale-95 ${it.out_of_stock ? 'bg-red-600 text-white' : 'bg-emerald-100 text-emerald-800'}`}
                     >
-                      {it.out_of_stock ? (lang === 'en' ? 'Out' : 'نفد ✕') : (lang === 'en' ? 'Active' : 'متوفر ✓')}
+                      {it.out_of_stock ? (lang === 'en' ? 'Out ✕' : 'غير متوفر ✕') : (lang === 'en' ? 'Active ✓' : 'متوفر ✓')}
                     </button>
-                  ) : <span />}
                   <div className="flex items-center gap-1">
                     <button onClick={() => setEditItem({ ...it })} className="bg-white text-[#123B36] px-2 py-0.5 rounded-md font-bold text-[10px] border border-[#123B36]/15">{lang === 'en' ? 'Edit' : 'تعديل'}</button>
                     <button onClick={() => db.deleteShared('items', it.id)} className="text-red-500 p-0.5"><Trash2 size={13} /></button>
@@ -1478,67 +1487,100 @@ const [ocrScanning, setOcrScanning] = useState(false)
 
       {subTab === 'recipes' && (
         <div className="bg-white p-3.5 rounded-2xl shadow-sm space-y-3">
-          <form onSubmit={addRecipeLine} className="flex flex-wrap gap-2">
-            <select value={selectedItem} onChange={(e) => setSelectedItem(e.target.value)} className="flex-1 min-w-[140px] bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs outline-none">
+          <form onSubmit={addRecipeLine} className="flex flex-wrap gap-2 items-center">
+            <select value={selectedItem} onChange={(e) => setSelectedItem(e.target.value)} className="flex-1 min-w-[140px] bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs font-bold">
               <option value="">{lang === 'en' ? 'Select menu item...' : 'اختر الصنف من المنيو...'}</option>
               {items.map((it) => <option key={it.id} value={it.name}>{it.name}</option>)}
             </select>
-            <select value={recIng} onChange={(e) => setRecIng(e.target.value)} className="flex-1 min-w-[130px] bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs outline-none">
+            <select value={recIng} onChange={(e) => setRecIng(e.target.value)} className="flex-1 min-w-[130px] bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs font-bold">
               <option value="">{lang === 'en' ? 'Select ingredient...' : 'اختر الخامة...'}</option>
               {ingredients.map((ing) => <option key={ing.id} value={ing.name}>{ing.name} ({ing.unit})</option>)}
             </select>
-            <input type="number" step="any" value={recQty} onChange={(e) => setRecQty(e.target.value)} placeholder={lang === 'en' ? 'Qty' : 'الكمية'} className="w-20 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs outline-none" />
-            <button className="bg-[#123B36] text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1"><Plus size={14} /> {lang === 'en' ? 'Add' : 'إضافة للوصفة'}</button>
+            {(() => {
+              const chosenUnit = ingredients.find((x) => x.name === recIng)?.unit || 'وحدة'
+              return (
+                <div className="flex items-center gap-1 bg-[#F4F1EA] px-2 py-1 rounded-xl">
+                  <input type="number" step="any" value={recQty} onChange={(e) => setRecQty(e.target.value)} placeholder="الكمية" className="w-16 bg-transparent py-1 text-xs font-bold outline-none" />
+                  <span className="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">{chosenUnit}</span>
+                </div>
+              )
+            })()}
+            <button className="bg-[#123B36] text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1"><Plus size={14} /> {lang === 'en' ? 'Add' : 'ربط'}</button>
           </form>
 
           {editRec && (
-    <form onSubmit={saveEditRecipe} className="bg-amber-50 dark:bg-slate-900 text-[#123B36] dark:text-slate-100 border-2 border-amber-400 dark:border-amber-500/50 p-3 rounded-xl space-y-2 text-xs">
-      <div className="font-extrabold text-amber-900 dark:text-amber-300">{lang === 'en' ? 'Edit Recipe:' : 'تعديل مقادير:'} {editRec.itemName}</div>
-      <div className="space-y-1.5">
-        {(editRec.lines || []).map((line, idx) => (
-          <div key={idx} className="flex items-center gap-2 bg-white/80 dark:bg-slate-800 p-1.5 rounded-lg">
-            <span className="flex-1 font-bold text-[#123B36] dark:text-white">{line.name}</span>
-            <input type="number" step="any" value={line.qty} onChange={(e) => { const updated = [...editRec.lines]; updated[idx] = { ...line, qty: e.target.value }; setEditRec({ ...editRec, lines: updated }) }} className="w-24 bg-white dark:bg-slate-950 text-[#123B36] dark:text-amber-300 px-2 py-1 rounded-lg border border-gray-300 dark:border-slate-600 font-extrabold" />
-            <button type="button" onClick={() => setEditRec({ ...editRec, lines: editRec.lines.filter((_, i) => i !== idx) })} className="text-red-500 p-1"><Trash2 size={13} /></button>
-          </div>
-        ))}
-      </div>
-      <div className="flex gap-2 pt-1">
-        <button type="submit" className="bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold">{lang === 'en' ? 'Save' : 'حفظ'}</button>
-        <button type="button" onClick={() => setEditRec(null)} className="bg-white dark:bg-slate-700 text-[#123B36] dark:text-white px-3 py-1.5 rounded-lg border dark:border-slate-600">{lang === 'en' ? 'Cancel' : 'إلغاء'}</button>
-      </div>
-    </form>
-  )}
+            <form onSubmit={saveEditRecipe} className="bg-amber-50 dark:bg-slate-900 text-[#123B36] dark:text-slate-100 border-2 border-amber-400 dark:border-amber-500/50 p-3 rounded-2xl space-y-2 text-xs">
+              <div className="font-extrabold text-amber-800 dark:text-amber-300">{lang === 'en' ? 'Edit Recipe:' : 'تعديل مقادير:'} {editRec.itemName}</div>
+              <div className="space-y-1.5">
+                {(editRec.lines || []).map((line, idx) => {
+                  const ingUnit = ingredients.find((x) => x.id === line.ingredientId || x.name === line.name)?.unit || ''
+                  return (
+                    <div key={idx} className="flex items-center gap-2 bg-white/80 dark:bg-slate-800 p-1.5 rounded-lg">
+                      <span className="flex-1 font-bold">{line.name} {ingUnit ? <span className="text-amber-700 font-extrabold">({ingUnit})</span> : ''}</span>
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          step="any"
+                          value={line.qty}
+                          onChange={(e) => {
+                            const next = [...editRec.lines]
+                            next[idx] = { ...next[idx], qty: Number(e.target.value) }
+                            setEditRec({ ...editRec, lines: next })
+                          }}
+                          className="w-20 bg-white dark:bg-slate-700 px-2 py-1 rounded border font-bold text-center"
+                        />
+                        {ingUnit && <span className="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-1.5 py-1 rounded">{ingUnit}</span>}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="flex gap-2 pt-1">
+                <button type="submit" className="bg-emerald-700 text-white px-3 py-1 rounded-lg font-bold">{lang === 'en' ? 'Save' : 'حفظ'}</button>
+                <button type="button" onClick={() => setEditRec(null)} className="bg-white px-2.5 py-1 rounded-lg border">{lang === 'en' ? 'Cancel' : 'إلغاء'}</button>
+              </div>
+            </form>
+          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[520px] overflow-y-auto">
             {recipes.filter((r) => !search || r.itemName.includes(search)).map((rec) => (
               <div key={rec.id} className="bg-[#F4F1EA] p-2 rounded-xl text-[11px] flex flex-col justify-between gap-1 border border-[#123B36]/10">
                 <div>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-extrabold text-xs text-[#123B36] truncate">{rec.itemName}</span>
+                    <span className="font-extrabold text-xs truncate">{rec.itemName}</span>
                     <div className="flex items-center gap-0.5 shrink-0">
-                      <button onClick={() => setEditRec(JSON.parse(JSON.stringify(rec)))} className="bg-white text-[#123B36] px-1.5 py-0.5 rounded font-bold text-[10px] border border-[#123B36]/15">{lang === 'en' ? 'Edit' : 'تعديل'}</button>
+                      <button onClick={() => setEditRec(JSON.parse(JSON.stringify(rec)))} className="bg-white text-[#123B36] px-1.5 py-0.5 rounded font-bold text-[10px] border">تعديل</button>
                       <button onClick={() => db.deleteShared('recipes', rec.id)} className="text-red-500 p-0.5"><Trash2 size={13} /></button>
                     </div>
                   </div>
-                  <div className="text-[10px] text-[#123B36]/75 mt-1 leading-snug">{(rec.lines || []).map((l) => `${l.name} (${l.qty})`).join(' • ')}</div>
+                  <div className="text-[10px] text-[#123B36]/80 mt-1 leading-snug">
+                    {(rec.lines || []).map((l) => {
+                      const u = ingredients.find((x) => x.id === l.ingredientId || x.name === l.name)?.unit || ''
+                      return `${l.name} (${l.qty}${u ? ' ' + u : ''})`
+                    }).join(' + ')}
+                  </div>
                 </div>
               </div>
             ))}
           </div>
         </div>
       )}
-
      {subTab === 'waste' && (
         <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm space-y-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-extrabold text-sm text-[#123B36] dark:text-white">
               {lang === 'en' ? '1. Bulk Physical Stocktake (Foodics Style)' : '1. الجرد الفعلي الجماعي السريع (دفعة واحدة)'}
             </h3>
-            <label className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-900 px-3 py-1.5 rounded-xl font-extrabold cursor-pointer text-xs">
-              <span>{ocrScanning ? 'Reading...' : 'Scan Sheet (OCR)'}</span>
-              <input type="file" accept="image/*" capture="environment" onChange={(e) => handleOcrInventory(e)} className="hidden" />
-            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+                <label className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-900 px-3 py-1.5 rounded-xl font-extrabold cursor-pointer">
+                  <span>{ocrScanning ? 'جاري القراءة...' : '📷 تصوير بالكاميرا'}</span>
+                  <input type="file" accept="image/*" capture="environment" onChange={(e) => handleOcrInventory(e)} className="hidden" />
+                </label>
+                <label className="inline-flex items-center gap-1.5 bg-[#123B36] text-white px-3 py-1.5 rounded-xl font-extrabold cursor-pointer">
+                  <span>{ocrScanning ? 'جاري القراءة...' : '🖼️ استيراد من الصور / الملفات'}</span>
+                  <input type="file" accept="image/*,.pdf" onChange={(e) => handleOcrInventory(e)} className="hidden" />
+                </label>
+              </div>
           </div>
 
           <input
