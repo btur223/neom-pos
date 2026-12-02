@@ -385,10 +385,11 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
 
   const isInPeriod = (dateStr) => {
     if (!dateStr) return false
-    if (period === 'today') return dateStr === today
-    if (period === 'month') return dateStr.slice(0, 7) === today.slice(0, 7)
+    const cleanDate = String(dateStr).slice(0, 10)
+    if (period === 'today') return cleanDate === today
+    if (period === 'month') return cleanDate.slice(0, 7) === today.slice(0, 7)
     if (period === 'week') {
-      const diffDays = (new Date(today) - new Date(dateStr)) / (1000 * 60 * 60 * 24)
+      const diffDays = (new Date(today) - new Date(cleanDate)) / (1000 * 60 * 60 * 24)
       return diffDays >= 0 && diffDays <= 7
     }
     return true
@@ -1442,10 +1443,15 @@ const [ocrScanning, setOcrScanning] = useState(false)
       {subTab === 'items' && (
         <div className="bg-white p-3.5 rounded-2xl shadow-sm space-y-3">
           <form onSubmit={addItem} className="flex flex-wrap gap-2">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={lang === 'en' ? 'Menu item name...' : 'اسم الصنف في المنيو...'} className="flex-1 min-w-[140px] bg-[#F4F1EA] px-3 py-2 rounded-xl text-xs outline-none" />
-            <input type="number" step="0.001" value={val1} onChange={(e) => setVal1(e.target.value)} placeholder={lang === 'en' ? 'Price' : 'السعر'} className="w-20 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs outline-none" />
-            <input value={val2} onChange={(e) => setVal2(e.target.value)} placeholder={lang === 'en' ? 'Category' : 'الفئة (مثلاً: موهيتو)'} className="w-32 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs outline-none" />
-            <button className="bg-[#123B36] text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1"><Plus size={14} /> {lang === 'en' ? 'Add' : 'إضافة'}</button>
+           <input type="text" value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder={lang === 'en' ? 'Menu item name...' : 'اسم الصنف في المنيو...'} className="flex-1 min-w-[140px] bg-[#F4F1EA] px-3 py-2 rounded-xl text-xs font-bold outline-none" />
+            <input type="number" step="any" value={itemPrice} onChange={(e) => setItemPrice(e.target.value)} placeholder={lang === 'en' ? 'Price' : 'السعر'} className="w-24 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs font-bold outline-none" />
+            <select value={itemCat} onChange={(e) => setItemCat(e.target.value)} className="w-36 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs font-bold outline-none">
+              <option value="">اختر الفئة...</option>
+              {[...new Set(['القهوة الساخنة', 'القهوة الباردة', 'المشروبات الساخنة', 'العصائر', 'السموثي', 'الموهيتو', 'الحلويات', 'الإضافات', ...(items || []).map((x) => x.category).filter(Boolean)])].map((cat) => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+            <button type="submit" className="bg-[#123B36] text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1"><Plus size={14} /> {lang === 'en' ? 'Add' : 'إضافة'}</button>
           </form>
 
           {editItem && (
@@ -1596,11 +1602,11 @@ const [ocrScanning, setOcrScanning] = useState(false)
               <thead className="bg-[#F4F1EA] dark:bg-slate-800 sticky top-0 z-10 font-extrabold text-[#123B36] dark:text-slate-200">
                 <tr>
                   <th className="p-2.5">{lang === 'en' ? 'Ingredient' : 'الخامة'}</th>
-                  {(isManager || !features.blindStocktake) && (
+                  {!features.blindStocktake && (
                     <th className="p-2.5">{lang === 'en' ? 'System Stock' : 'الرصيد الدفتري'}</th>
                   )}
                   <th className="p-2.5 w-32">{lang === 'en' ? 'Actual Count' : 'الرصيد الفعلي'}</th>
-                  {(isManager || !features.blindStocktake) && (
+                  {!features.blindStocktake && (
                     <th className="p-2.5">{lang === 'en' ? 'Variance' : 'الفرق'}</th>
                   )}
                   <th className="p-2.5">{lang === 'en' ? 'Reason' : 'السبب'}</th>
@@ -1617,7 +1623,7 @@ const [ocrScanning, setOcrScanning] = useState(false)
                     return (
                       <tr key={ing.id} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50">
                         <td className="p-2.5 font-extrabold text-[#123B36] dark:text-white">{ing.name}</td>
-                        {(isManager || !features.blindStocktake) && (
+                        {!features.blindStocktake && (
                           <td className="p-2.5 font-bold text-[#123B36]/80 dark:text-slate-300">
                             {sysStock.toLocaleString()} {ing.unit}
                           </td>
@@ -1629,11 +1635,11 @@ const [ocrScanning, setOcrScanning] = useState(false)
                             placeholder={String(sysStock)}
                             value={rawActual ?? ''}
                             onChange={(e) => setAuditCounts({ ...auditCounts, [ing.id]: e.target.value })}
-                            className="w-28 bg-white dark:bg-slate-800 text-[#123B36] dark:text-white px-2.5 py-1.5 rounded-xl border border-gray-300 dark:border-slate-600 font-extrabold"
+                            className="w-28 bg-white dark:bg-slate-800 text-[#123B36] dark:text-white px-2.5 py-1.5 rounded-xl border border-gray-300 dark:border-slate-600 font-bold"
                           />
                         </td>
-                        {(isManager || !features.blindStocktake) && (
-                          <td className={`p-2.5 font-extrabold ${!hasInput || diff === 0 ? 'text-gray-400' : diff < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                        {!features.blindStocktake && (
+                          <td className={`p-2.5 font-extrabold ${!hasInput || diff === 0 ? 'text-gray-400' : diff < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600'}`}>
                             {!hasInput || diff === 0 ? '0' : `${diff > 0 ? '+' : ''}${diff.toLocaleString()} ${ing.unit}`}
                           </td>
                         )}
@@ -1953,36 +1959,29 @@ saveStaffList(updated)
       <div className="bg-white p-5 rounded-2xl shadow-sm space-y-3 border border-[#123B36]/10">
         <h3 className="font-extrabold text-base text-[#123B36]">🎛️ {lang === 'en' ? 'System Features Control (Toggle On/Off)' : 'التحكم بميزات النظام (تشغيل / إيقاف)'}</h3>
         <p className="text-xs text-[#123B36]/65">{lang === 'en' ? 'Enable the features you need now and turn off the rest to keep the interface simple.' : 'فعّل الميزات التي تحتاجها الآن وأوقف البقية لتبقى الواجهة بسيطة وسريعة.'}</p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-         {featureLabels.map((item) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+          {featureLabels.filter((item) => item.key !== 'happyHour').map((item) => (
             <div
               key={item.key}
               onClick={() => toggleFeature(item.key)}
-              className={`p-3.5 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between gap-2.5 ${
+              className={`p-2.5 rounded-xl border cursor-pointer transition flex flex-col justify-between gap-1.5 ${
                 features[item.key]
-                  ? 'bg-emerald-50 dark:bg-slate-800 border-emerald-500 dark:border-emerald-500/80 shadow-sm'
-                  : 'bg-[#F4F1EA] dark:bg-slate-900 border-[#123B36]/15 dark:border-slate-700'
+                  ? 'bg-emerald-50 dark:bg-slate-800 border-emerald-500 shadow-sm'
+                  : 'bg-[#F4F1EA] dark:bg-slate-900 border-[#123B36]/15 dark:border-slate-700 opacity-80'
               }`}
             >
               <div>
-                <div className="font-extrabold text-xs text-[#123B36] dark:text-white">
-                  {lang === 'en' ? item.title : item.title.replace(/\s*\([A-Za-z\s&/+-]+\)\s*/g, '')}
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-extrabold text-[11px] text-[#123B36] dark:text-white truncate">
+                    {lang === 'en' ? item.title : item.title.replace(/\s*\([A-Za-z\s&/+]+\)\s*/g, '')}
+                  </span>
+                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold shrink-0 ${features[item.key] ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-800 text-gray-500 border'}`}>
+                    {features[item.key] ? '✓' : '✕'}
+                  </span>
                 </div>
-                <div className="text-[11px] text-[#123B36]/80 dark:text-slate-300 mt-1 leading-relaxed">
+                <div className="text-[10px] text-[#123B36]/75 dark:text-slate-400 mt-0.5 line-clamp-1">
                   {item.desc}
                 </div>
-              </div>
-              <div className="flex justify-end pt-1.5 border-t border-[#123B36]/10 dark:border-slate-700">
-                <button
-                  type="button"
-                  className={`px-3 py-1 rounded-lg text-[11px] font-extrabold transition ${
-                    features[item.key]
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'bg-white dark:bg-slate-800 text-[#123B36] dark:text-slate-300 border border-gray-300 dark:border-slate-600'
-                  }`}
-                >
-                  {features[item.key] ? (lang === 'en' ? 'Active ✓' : 'مفعّل ✓') : (lang === 'en' ? 'Off' : 'معطّل')}
-                </button>
               </div>
             </div>
           ))}
