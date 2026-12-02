@@ -355,7 +355,7 @@ const SEED_RECIPES = [
   { itemName: 'عصير فيمتو', lines: [{ name: 'فيمتو', qty: 500 }, { name: 'سكر خشن', qty: 440 }] },
   ]
 
-export function DashboardScreen({ invoices = [], ingredients = [], recipes = [], shifts = [], settings, features = {}, currentBranch = 'الفرع الرئيسي - صلالة', lang = 'ar' }) {
+export function DashboardScreen({ invoices = [], ingredients = [], recipes = [], shifts = [], settings, features = {}, currentBranch = 'الفرع الرئيسي', lang = 'ar' }) {
   const { data: expenses } = useLiveShared('expenses', { order: '-createdAt', limit: 200 })
   const { data: wasteLogs } = useLiveShared('waste_logs', { order: '-createdAt', limit: 200 })
   const { data: items } = useLiveShared('items')
@@ -379,7 +379,7 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
   const [period, setPeriod] = useState('today')
   const [branchFilter, setBranchFilter] = useState('all')
   const currency = settings?.currency || 'ر.ع'
-  const branchesList = settings?.branches || ['الفرع الرئيسي - صلالة']
+  const branchesList = settings?.branches || ['الفرع الرئيسي']
 
   const today = todayStr()
 
@@ -1168,8 +1168,8 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
   const [wasteQty, setWasteQty] = useState('')
   const [wasteReason, setWasteReason] = useState('تالف / انتهاء صلاحية')
 
-  const branchesList = settings?.branches || ['الفرع الرئيسي - صلالة']
-  const [trFrom, setTrFrom] = useState(branchesList.at(0) || 'الفرع الرئيسي - صلالة')
+  const branchesList = settings?.branches || ['الفرع الرئيسي']
+  const [trFrom, setTrFrom] = useState(branchesList.at(0) || 'الفرع الرئيسي')
   const [trTo, setTrTo] = useState(branchesList.at(1) || branchesList.at(0) || '')
   const [trIngId, setTrIngId] = useState('')
   const [trQty, setTrQty] = useState('')
@@ -1756,7 +1756,7 @@ const [hhEnabled, setHhEnabled] = useState(() => !!settings?.happyHour?.enabled)
     return { ...defaultFeatures, ...(settings?.features || {}) }
   })
 
-  const [branches, setBranches] = useState(() => settings?.branches || ['الفرع الرئيسي - صلالة'])
+  const [branches, setBranches] = useState(() => settings?.branches || ['الفرع الرئيسي'])
   const [newBranchName, setNewBranchName] = useState('')
 
   const [coupons, setCoupons] = useState(() => settings?.coupons || [])
@@ -1830,7 +1830,6 @@ const [hhEnabled, setHhEnabled] = useState(() => !!settings?.happyHour?.enabled)
     { key: 'modifiers', title: '🥤 خيارات وإضافات المشروبات (Modifiers)', desc: 'اختيار الحجم، نوع الحليب، مستوى السكر، أو إكسترا شوت عند طلب المشروب' },
     { key: 'splitPay', title: '💳 الدفع المزدوج وتقسيم الفاتورة (Split Payment)', desc: 'السماح للزبون بدفع جزء من الفاتورة نقداً والباقي بالبطاقة أو التحويل' },
     { key: 'stamps', title: '🎟️ بطاقة الطوابع الرقمية (اشترِ 7 والثامن مجاناً)', desc: 'تتبع عدد الأكواب للعميل برقم جواله ومنحه مشروباً مجانياً عند اكتمال البطاقة' },
-    { key: 'happyHour', title: '⏰ عروض ساعات السعادة (Happy Hour)', desc: 'تفعيل خصم تلقائي في أوقات محددة من اليوم لتنشيط المبيعات' },
     { key: 'deadStock', title: '📦 تنبيه ركود الأصناف والخامات (Dead Stock)', desc: 'تنبيه في لوحة المالك بالأصناف والخامات التي لم تُبع أو تُستخدم منذ 15 يوماً' },
     { key: 'menuEng', title: '⭐ هندسة المنيو وتحليل ساعات الذروة', desc: 'تصنيف الأصناف وعرض أكثر ساعات اليوم ازدحاماً في لوحة المالك' },
     { key: 'fixedCosts', title: '💼 الرواتب والتكاليف الثابتة لكل فرع', desc: 'تسجيل رواتب الموظفين والإيجارات الشهرية لحساب صافي الربح النهائي بدقة' },
@@ -1987,28 +1986,6 @@ saveStaffList(updated)
           ))}
         </div>
       </div>
-{features.happyHour && (
-        <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="font-extrabold text-xs text-amber-900">⏰ ضبط وقت ونسبة ساعات السعادة (Happy Hour)</span>
-            <input type="checkbox" checked={hhEnabled} onChange={(e) => setHhEnabled(e.target.checked)} className="w-4 h-4 accent-[#123B36]" />
-          </div>
-          <div className="grid grid-cols-3 gap-2 text-xs">
-            <div>
-              <label className="block text-[11px] font-bold mb-1">من الساعة</label>
-              <input type="time" value={hhStart} onChange={(e) => setHhStart(e.target.value)} className="w-full p-2 rounded-lg bg-white border font-bold" />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">إلى الساعة</label>
-              <input type="time" value={hhEnd} onChange={(e) => setHhEnd(e.target.value)} className="w-full p-2 rounded-lg bg-white border font-bold" />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold mb-1">نسبة الخصم %</label>
-              <input type="number" min="1" max="100" value={hhPercent} onChange={(e) => setHhPercent(e.target.value)} className="w-full p-2 rounded-lg bg-white border font-bold" />
-            </div>
-          </div>
-        </div>
-      )}
       {features.branches && (
         <div className="bg-white p-5 rounded-2xl shadow-sm space-y-3 border border-[#123B36]/10">
           <h3 className="font-extrabold text-sm flex items-center gap-2"><Store size={16} /> {lang === 'en' ? 'Branches Management' : 'إدارة الفروع (افتتاح فرع جديد أو إغلاق فرع)'}</h3>
