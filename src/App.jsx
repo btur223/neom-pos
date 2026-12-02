@@ -38,7 +38,7 @@ export default function App() {
 const settings = (settingsList && settingsList.length > 0) ? settingsList.at(0) : { id: 'main', currency: 'ر.ع', ownerPhone: '', shopName: 'نيوم' }
   const savedLocalFeatures = (() => { try { return JSON.parse(localStorage.getItem('neom_features') || 'null') } catch { return null } })()
   const f = { branches: true, barista: true, loyalty: true, qrMenu: true, holdDiscount: true, shifts: true, expiryCredit: true, analytics: true, quickCash: true, feedback: true, coupons: true, ...(settings.features || {}), ...(savedLocalFeatures || {}) }
-  const branchesList = settings.branches || ['الفرع الرئيسي - صلالة']
+  const branchesList = settings.branches || ['الفرع الرئيسي']
   const [currentBranch, setCurrentBranch] = useState(() => localStorage.getItem('neom_branch') || branchesList.at(0))
 
   const [lang, setLang] = useState(() => localStorage.getItem('neom_lang') || 'ar')
@@ -396,7 +396,7 @@ const [nowTick, setNowTick] = useState(Date.now())
     return isWithin ? (subTotal * Number(percent)) / 100 : 0
   }, [features?.happyHour, settings?.happyHour, subTotal])
  const safeSubTotal = (cart || []).reduce((s, c) => s + Number(c.price || 0) * Number(c.qty || 1), 0)
-  const safeDiscount = [redeemDiscount, manualDiscount, couponDiscount, happyHourDiscount].reduce((s, v) => s + (Number(v) || 0), 0)
+  const safeDiscount = (Number(extraDiscount) || 0) + (Number(couponDiscount) || 0)
   const total = Math.max(0, safeSubTotal - safeDiscount)
   const splitTotal = (cart || []).reduce((s, c, idx) => {
     const pickedQty = Math.min(Number(c.qty || 1), Number(splitSelected[idx] || 0))
@@ -1073,7 +1073,7 @@ function BaristaScreen({ invoices = [], currentBranch, showBranch, lang = 'ar' }
     </div>
   )
 }
-          function MaterialsScreen({ ingredients, shipments = [], currency, isManager, features = {}, currentBranch = 'الفرع الرئيسي - صلالة', lang = 'ar' }) {
+          function MaterialsScreen({ ingredients, shipments = [], currency, isManager, features = {}, currentBranch = 'الفرع الرئيسي', lang = 'ar' }) {
   const [material, setMaterial] = useState('')
   const [qty, setQty] = useState('')
   const [unit, setUnit] = useState('كيلو')
