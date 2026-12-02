@@ -397,6 +397,7 @@ const [nowTick, setNowTick] = useState(Date.now())
   }, [features?.happyHour, settings?.happyHour, subTotal])
  const safeSubTotal = (cart || []).reduce((s, c) => s + Number(c.price || 0) * Number(c.qty || 1), 0)
   const safeDiscount = (Number(extraDiscount) || 0) + (Number(couponDiscount) || 0)
+   const totalDiscount = safeDiscount
   const total = Math.max(0, safeSubTotal - safeDiscount)
   const splitTotal = (cart || []).reduce((s, c, idx) => {
     const pickedQty = Math.min(Number(c.qty || 1), Number(splitSelected[idx] || 0))
