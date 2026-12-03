@@ -1079,24 +1079,40 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
               <p className="text-xs text-[#123B36]/50 py-6 text-center">{lang === 'en' ? 'Customers appear here automatically when phone is entered in POS.' : 'سيظهر هنا العملاء تلقائياً عند إدخال رقم جوالهم في الكاشير.'}</p>
             ) : (
               <div className="max-h-60 overflow-y-auto space-y-2 text-xs">
-                {vipCustomers.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between bg-[#F4F1EA] px-3 py-2.5 rounded-xl">
-                    <div>
-                      <div className="font-extrabold">{c.phone}</div>
-                      <div className="text-[11px] text-[#123B36]/70">
-                        {lang === 'en' ? `Visits: ${c.visits || 1} • Points: ${c.points || 0} ⭐ • Spent: ${fmt(c.total_spent)} ${currency}` : `الزيارات: ${c.visits || 1} • النقاط: ${c.points || 0} ⭐ • الإنفاق: ${fmt(c.total_spent)} ${currency}`}
-                      </div>
-                    </div>
-                    <a
-                      href={`https://wa.me{String(c.phone).startsWith('968') ? c.phone : '968' + c.phone}?text=${encodeURIComponent(`مرحباً عميلنا المميز في مقهى ${settings?.shopName || 'نيوم'} ☕ لديك رصيد ${c.points || 0} نقطة ولاء!`)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="bg-emerald-600 text-white px-3 py-1.5 rounded-lg font-bold flex items-center gap-1"
-                    >
-                      <MessageCircle size={13} /> WhatsApp
-                    </a>
-                  </div>
-                ))}
+                {vipCustomers.map((c) => {
+                        const spent = Number(c.total_spent || 0)
+                        const visits = Number(c.visits || 1)
+                        const tier = spent >= 15 || visits >= 5
+                          ? { label: 'VIP 👑', cls: 'bg-amber-100 text-amber-900 border-amber-300' }
+                          : visits >= 2
+                            ? { label: 'منتظم ⭐', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' }
+                            : { label: 'جديد', cls: 'bg-slate-200 text-slate-700 border-slate-300' }
+                        const cleanPhone = String(c.phone || '').replace(/\D/g, '')
+                        const waPhone = cleanPhone.startsWith('968') ? cleanPhone : `968${cleanPhone}`
+                        return (
+                          <div key={c.id} className="flex items-center justify-between gap-2 bg-[#F4F1EA] px-3 py-2.5 rounded-xl">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-extrabold text-[#123B36]" dir="ltr">📱 {c.phone}</span>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${tier.cls}`}>{tier.label}</span>
+                              </div>
+                              <div className="text-[11px] text-[#123B36]/75 mt-0.5">
+                                {lang === 'en'
+                                  ? `Visits: ${visits} • Points: ${c.points || 0} ⭐ • Spent: ${fmt(spent)} ${currency}`
+                                  : `الزيارات: ${visits} • النقاط: ${c.points || 0} ⭐ • الإنفاق: ${fmt(spent)} ${currency}`}
+                              </div>
+                            </div>
+                            <a
+                              href={`https://wa.me{waPhone}?text=${encodeURIComponent(`مرحباً عميلنا المميز في مقهى ${settings?.shopName || 'نيوم'} ☕✨ لديك ${c.points || 0} نقطة ولاء، يسعدنا تشريفك لنا قريباً!`)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 shrink-0"
+                            >
+                              <MessageCircle size={13} /> {lang === 'en' ? 'WhatsApp' : 'واتساب'}
+                            </a>
+                          </div>
+                        )
+                      })}
               </div>
             )}
           </div>
@@ -1225,7 +1241,7 @@ const [ocrScanning, setOcrScanning] = useState(false)
       })
     }
     setAuditIngId(''); setActualQty('')
-    if (!isManager && features.blindStocktake) {
+    if (features.blindStocktake) {
       setAuditSentMsg(true)
       setTimeout(() => setAuditSentMsg(false), 3500)
     }
