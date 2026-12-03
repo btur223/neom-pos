@@ -1002,7 +1002,26 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
           </svg>
         </div>
       </div>
-
+<div className="bg-white p-4 rounded-2xl shadow-sm border border-[#123B36]/10 space-y-2">
+        <h3 className="font-extrabold text-sm text-[#123B36]">🛵 {lang === 'en' ? 'Sales by Channel & Delivery Apps' : 'مبيعات وعمولات القنوات وتطبيقات التوصيل'}</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+          {['محلي', 'سفري', 'طلبات', 'سنونو', 'آن دن', 'توصيل خاص'].map((ch) => {
+            const list = periodInvoices.filter((i) => (i.channel || 'محلي') === ch)
+            const sum = list.reduce((s, i) => s + Number(i.total || 0), 0)
+            const comm = list.reduce((s, i) => s + Number(i.commission || 0), 0)
+            return (
+              <div key={ch} className="bg-[#F4F1EA] p-2.5 rounded-xl border border-[#123B36]/10">
+                <div className="font-extrabold text-[#123B36] flex items-center justify-between">
+                  <span>{ch}</span>
+                  <span className="text-[10px] bg-white px-1.5 py-0.5 rounded">{list.length}</span>
+                </div>
+                <div className="font-extrabold text-emerald-800 mt-1">{fmt(sum)} {currency}</div>
+                {comm > 0 && <div className="text-[10px] text-rose-700 font-bold">عمولة: {fmt(comm)}</div>}
+              </div>
+            )
+          })}
+        </div>
+      </div>
       <div className="bg-white p-5 rounded-2xl shadow-sm space-y-4 border border-[#123B36]/10">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
           <h3 className="font-extrabold text-base flex items-center gap-2 text-[#123B36]">
@@ -1024,6 +1043,11 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
                     <span className="font-extrabold text-base text-[#123B36]">{lang === 'en' ? `Invoice ${inv.number}` : `فاتورة ${inv.number}`}</span>
                     <span className="text-xs text-[#123B36]/70 mr-2">({inv.date})</span>
                     {features.branches && inv.branch && <span className="text-[10px] bg-white px-2 py-0.5 rounded-md font-bold mr-1">{inv.branch}</span>}
+                  {inv.channel && inv.channel !== 'محلي' && (
+                        <span className="text-[10px] bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-md font-extrabold mr-1.5">
+                          {inv.channel}{inv.external_order_id ? ` #${inv.external_order_id}` : ''}
+                        </span>
+                      )}
                   </div>
                   <span className="font-extrabold text-lg text-emerald-800">{fmt(inv.total)} {currency}</span>
                 </div>
