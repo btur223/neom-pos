@@ -1162,7 +1162,7 @@ const { data: auditLogs } = useLiveShared('audit_logs', { order: '-created_at', 
   const [editRec, setEditRec] = useState(null)
 
   const [auditIngId, setAuditIngId] = useState('')
-  const [actualQty, setActualQty] = useState('')
+  const [auditCounts, setAuditCounts] = useState({})
   const [auditSentMsg, setAuditSentMsg] = useState(false)
   const [wasteIngId, setWasteIngId] = useState('')
   const [wasteQty, setWasteQty] = useState('')
@@ -1443,9 +1443,9 @@ const [ocrScanning, setOcrScanning] = useState(false)
       {subTab === 'items' && (
         <div className="bg-white p-3.5 rounded-2xl shadow-sm space-y-3">
           <form onSubmit={addItem} className="flex flex-wrap gap-2">
-           <input type="text" value={itemName} onChange={(e) => setItemName(e.target.value)} placeholder={lang === 'en' ? 'Menu item name...' : 'اسم الصنف في المنيو...'} className="flex-1 min-w-[140px] bg-[#F4F1EA] px-3 py-2 rounded-xl text-xs font-bold outline-none" />
-            <input type="number" step="any" value={itemPrice} onChange={(e) => setItemPrice(e.target.value)} placeholder={lang === 'en' ? 'Price' : 'السعر'} className="w-24 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs font-bold outline-none" />
-            <select value={itemCat} onChange={(e) => setItemCat(e.target.value)} className="w-36 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs font-bold outline-none">
+           <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={lang === 'en' ? 'Menu item name...' : 'اسم الصنف في المنيو...'} className="flex-1 min-w-[140px] bg-[#F4F1EA] px-3 py-2 rounded-xl text-xs font-bold outline-none" />
+            <input type="number" step="any" value={val1} onChange={(e) => setVal1(e.target.value)} placeholder={lang === 'en' ? 'Price' : 'السعر'} className="w-24 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs font-bold outline-none" />
+            <select value={val2} onChange={(e) => setVal2(e.target.value)} className="w-36 bg-[#F4F1EA] px-2.5 py-2 rounded-xl text-xs font-bold outline-none">
               <option value="">اختر الفئة...</option>
               {[...new Set(['القهوة الساخنة', 'القهوة الباردة', 'المشروبات الساخنة', 'العصائر', 'السموثي', 'الموهيتو', 'الحلويات', 'الإضافات', ...(items || []).map((x) => x.category).filter(Boolean)])].map((cat) => (
                 <option key={cat} value={cat}>{cat}</option>
