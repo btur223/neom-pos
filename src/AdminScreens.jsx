@@ -1374,11 +1374,13 @@ const [ocrScanning, setOcrScanning] = useState(false)
         </div>
         <div>
           <label className="block text-[10px] font-bold text-[#123B36] dark:text-slate-300 mb-1">{lang === 'en' ? 'Unit' : 'الوحدة'}</label>
-          <select value={editIng.unit} onChange={(e) => setEditIng({ ...editIng, unit: e.target.value })} className="w-full bg-white dark:bg-slate-800 text-[#123B36] dark:text-white px-2.5 py-1.5 rounded-xl border border-gray-300 dark:border-slate-600 font-bold">
-            <option value="جم">جم (جرام)</option>
-            <option value="مل">مل (مليلتر)</option>
-            <option value="حبة">حبة / قطعة</option>
-          </select>
+          <select value={editIng.unit} onChange={(e) => setEditIng({ ...editIng, unit: e.target.value })} className="w-full bg-white dark:bg-slate-800 px-2 py-1.5 rounded-lg border font-bold text-xs">
+                        <option value="جم">جم (جرام)</option>
+                        <option value="كيلو">كيلو (كيلوجرام)</option>
+                        <option value="مل">مل (مليلتر)</option>
+                        <option value="لتر">لتر</option>
+                        <option value="حبة">حبة / قطعة</option>
+                      </select>
         </div>
         <div>
           <label className="block text-[10px] font-bold text-[#123B36] dark:text-slate-300 mb-1">{lang === 'en' ? 'Cost per Unit' : `تكلفة الـ 1 ${editIng.unit || 'جم'}`}</label>
@@ -1431,9 +1433,28 @@ const [ocrScanning, setOcrScanning] = useState(false)
                     </div>
                   </div>
                   <div className="flex items-center justify-end gap-1 pt-1 border-t border-[#123B36]/10">
-                    <button onClick={() => setEditIng({ ...ing })} className="bg-white text-[#123B36] px-2 py-0.5 rounded-md font-bold text-[10px] border border-[#123B36]/15">{lang === 'en' ? 'Edit' : 'تعديل'}</button>
-                    <button onClick={() => db.deleteShared('ingredients', ing.id)} className="text-red-500 p-0.5"><Trash2 size={13} /></button>
-                  </div>
+                        {['جم', 'جرام', 'كيلو', 'مل', 'لتر'].includes(ing.unit) && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const map = { 'جم': ['كيلو', 0.001], 'جرام': ['كيلو', 0.001], 'كيلو': ['جم', 1000], 'مل': ['لتر', 0.001], 'لتر': ['مل', 1000] }
+                              const [newUnit, factor] = map[ing.unit]
+                              await db.updateShared('ingredients', ing.id, {
+                                unit: newUnit,
+                                stock: Number((Number(ing.stock || 0) * factor).toFixed(4)),
+                                cost: Number((Number(ing.cost || 0) / factor).toFixed(5)),
+                                minStock: Number((Number(ing.minStock || 500) * factor).toFixed(4)),
+                              })
+                            }}
+                            className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md font-extrabold text-[10px] border border-amber-300"
+                            title="تحويل الوحدة تلقائياً (جم ↔ كيلو / مل ↔ لتر)"
+                          >
+                            ⇄ {ing.unit === 'كيلو' ? 'لـ جم' : ing.unit === 'لتر' ? 'لـ مل' : (ing.unit === 'مل' ? 'لـ لتر' : 'لـ كيلو')}
+                          </button>
+                        )}
+                        <button onClick={() => setEditIng({ ...ing })} className="bg-white text-[#123B36] px-2 py-0.5 rounded-md font-bold text-[10px] border">{lang === 'en' ? 'Edit' : 'تعديل'}</button>
+                        <button onClick={() => db.deleteShared('ingredients', ing.id)} className="text-red-500 p-0.5"><Trash2 size={13} /></button>
+                      </div>
                 </div>
               )
             })}
