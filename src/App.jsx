@@ -266,6 +266,7 @@ useEffect(() => {
   const [heldOrders, setHeldOrders] = useState([])
   const [activeTableOrder, setActiveTableOrder] = useState(null)
   const [channel, setChannel] = useState('محلي')
+   const [extOrderId, setExtOrderId] = useState('')
   const [commRate, setCommRate] = useState(0)
   const [lastSentCart, setLastSentCart] = useState([])
   const [kotTicket, setKotTicket] = useState(null)
@@ -531,6 +532,7 @@ const [nowTick, setNowTick] = useState(Date.now())
         stockDeducted: true,
         branch: currentBranch || 'الفرع الرئيسي',
         channel,
+        external_order_id: extOrderId.trim() || null,
         commission: Number(((activeTotal * commRate) / 100).toFixed(3)),
       }
 
@@ -597,6 +599,7 @@ const [nowTick, setNowTick] = useState(Date.now())
         setAppliedCoupon(null)
         setCouponInput('')
         setOrderNote('')
+        setExtOrderId('')
         setPhone('')
         setSplitMode(false)
         setSplitSelected({})
@@ -787,24 +790,33 @@ const [nowTick, setNowTick] = useState(Date.now())
 
         <div className="border-t pt-2.5 space-y-2">
           <div className="flex flex-wrap gap-1">
-            {[
-              { name: 'محلي', rate: 0 },
-              { name: 'سفري', rate: 0 },
-              { name: 'طلبات', rate: 25 },
-              { name: 'تم', rate: 20 },
-              { name: 'توصيل خاص', rate: 0 },
-            ].map((ch) => (
-              <button
-                key={ch.name}
-                type="button"
-                onClick={() => { setChannel(ch.name); setCommRate(ch.rate) }}
-                className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition ${channel === ch.name ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-[#F4F1EA] border-[#123B36]/10 opacity-75'}`}
-              >
-                {ch.name}{ch.rate > 0 ? ` (${ch.rate}%)` : ''}
-              </button>
-            ))}
-          </div>
-
+                  {[
+                    { name: 'محلي', rate: 0 },
+                    { name: 'سفري', rate: 0 },
+                    { name: 'طلبات', rate: 25 },
+                    { name: 'سنونو', rate: 22 },
+                    { name: 'آن دن', rate: 20 },
+                    { name: 'توصيل خاص', rate: 0 },
+                  ].map((ch) => (
+                    <button
+                      key={ch.name}
+                      type="button"
+                      onClick={() => { setChannel(ch.name); setCommRate(ch.rate); if (['محلي', 'سفري'].includes(ch.name)) setExtOrderId('') }}
+                      className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border transition ${channel === ch.name ? 'bg-[#123B36] text-white border-[#123B36]' : 'bg-[#F4F1EA] text-[#123B36] border-black/10'}`}
+                    >
+                      {ch.name}{ch.rate > 0 ? ` (${ch.rate}%)` : ''}
+                    </button>
+                  ))}
+                </div>
+                {['طلبات', 'سنونو', 'آن دن', 'توصيل خاص'].includes(channel) && (
+                  <input
+                    type="text"
+                    value={extOrderId}
+                    onChange={(e) => setExtOrderId(e.target.value)}
+                    placeholder={`رقم طلب ${channel} (مثال: #4821)...`}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-[#123B36] text-xs font-extrabold outline-none"
+                  />
+                )}
           <div className="flex gap-1">
             {['نقدي', 'بطاقة', 'تحويل', ...(features.splitPay ? ['مزدوج'] : [])].map((m) => (
               <button key={m} onClick={() => setPayMethod(m)} className={`flex-1 py-1.5 rounded-xl text-xs font-extrabold border ${payMethod === m ? 'bg-amber-400 text-slate-950 border-amber-400' : 'bg-[#F4F1EA] border-[#123B36]/10 opacity-75'}`}>
